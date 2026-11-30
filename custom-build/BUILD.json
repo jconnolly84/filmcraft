@@ -4,12 +4,12 @@
   "version": "0.21.0",
   "craft_fonts_ref": "b076417b5880bd4154bd22f00695b1d28c6bea83",
   "craft_libs_rev": "a4db799563c9ccd7217e1731ec34c58f6ba57248",
-  "workflow_run": 46392961684,
-  "built": "2026-11-30T09:55:29+00:00",
+  "workflow_run": 46401246089,
+  "built": "2026-11-30T10:45:22+00:00",
   "patches": [
-    "scripts/patch_filmcraft_source.py (upstream PR storytold/filmcraft#4636)"
+    "scripts/patch_filmcraft_source.py: upstream PR storytold/filmcraft#4636; browser-only options"
   ],
-  "zip_sha256": "eecc5c90d824ec3afb721efaaf0ec4fb3f364a6184add8babe480e20467e42eb",
+  "zip_sha256": "b1f05d507cd7a6e98fc5b5c2eb9bf8ff2c2a1bb17a021fec3962789b03ab3196",
   "files": {
     ".htaccess": "c92d61b428bff284fce08dc57f0255261476397f2cba5836c833974eded5c725",
     "HOSTING.md": "530379bf059c305d87694456b393c38d80eda5aca2dbaa25cd33a0cab3d2270e",
@@ -33,9 +33,9 @@
     "_headers": "e3e253de74fb99a761fc91d4dec4b81ad6a1022b29c98761b5ac1e8ba5aff05a",
     "audio-worklet.js": "e3d3272a30eafe34505e5676eb3543d7248870835a5569f314f388c89b807524",
     "favicon.png": "7ca8adb57a34d1f4bff8c7e976ac5fe73e69a89b4268d15b3b861c7e51c45a74",
-    "filmcraft_web.js": "032828ab04ca15da5758a5cbd2c2007b29e3dbc1d5500af30a97cfa3219fc8c9",
-    "filmcraft_web_bg.wasm": "756b3724ccc290e969e37e33d91bf703e5affc018d6f5b296c15546e8b821f9d",
-    "index.html": "e48e53dbf59aa7c3244ce4af4278407ec9e81242f93f786e1c107dc76f14b95f",
+    "filmcraft_web.js": "b0e42ff0acbcb3c7875d03c83eb805f4fcaa90344292d65d3845c8252769b2b3",
+    "filmcraft_web_bg.wasm": "d62fe12aa28e0407ad91820bbc57d27e90fc686764e8205b5312fbb9f26c4502",
+    "index.html": "3b66144b8f4ec1c0d76a38143fff91811bb3696338761b6730f0419e556dfc58",
     "snippets/eframe-d31a8450ea12dfc1/inline0.js": "22a98f9d0c5a0532d291bdc9a3050439420b3d11143b4568fcfd3c66fff36995"
   }
 }

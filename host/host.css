@@ -19,7 +19,7 @@ code { font: 12px ui-monospace, monospace; }
 #host-toolbar > details > summary { cursor: pointer; padding: 3px 10px; border: 1px solid #666; border-radius: 4px; background: #383838; list-style: none; }
 #host-toolbar > details > summary::-webkit-details-marker { display: none; }
 #host-toolbar > details[open] > summary { background: #505050; }
-#host-toolbar > details[open] > :not(summary) { position: absolute; z-index: 12; top: 40px; right: 12px; width: min(460px, calc(100vw - 48px)); max-height: 78vh; overflow: auto; padding: 4px 16px 12px; background: #26272b; border: 1px solid #777; border-radius: 6px; box-shadow: 0 3px 15px #0008; line-height: 1.45; }
+#host-toolbar > details[open] > :not(summary) { position: absolute; z-index: 27; top: 40px; right: 12px; width: min(460px, calc(100vw - 48px)); max-height: 78vh; overflow: auto; padding: 4px 16px 12px; background: #26272b; border: 1px solid #777; border-radius: 6px; box-shadow: 0 3px 15px #0008; line-height: 1.45; }
 #recovery-content h2, #help-content h2 { font-size: 14px; margin: 12px 0 4px; }
 #help-content details { border-bottom: 1px solid #3a3a3a; padding: 6px 0; }
 #help-content details summary { cursor: pointer; font-weight: 600; color: #b9ddff; }

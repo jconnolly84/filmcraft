@@ -1,5 +1,6 @@
---- mod.rs.orig	2026-11-30 09:43:11.074135735 +0000
-+++ /home/runner/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/a4db799/crates/video/src/h264/encode/mod.rs	2026-11-30 09:43:11.095421899 +0000
+# craft-libs a4db799563c9ccd7217e1731ec34c58f6ba57248
+--- mod.rs.orig	2026-11-30 10:35:43.806041785 +0000
++++ /home/runner/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/a4db799/crates/video/src/h264/encode/mod.rs	2026-11-30 10:35:43.820609110 +0000
 @@ -628,12 +628,17 @@
          };
          #[cfg(feature = "threads")]
@@ -24,3 +25,183 @@
          };
          #[cfg(not(feature = "threads"))]
          let pool = Pool {};
+# filmcraft 1d72183dba1a424c16404741982472f98e294253
+diff --git a/crates/export/src/presets.rs b/crates/export/src/presets.rs
+index 10d0d94..3ff09b2 100644
+--- a/crates/export/src/presets.rs
++++ b/crates/export/src/presets.rs
+@@ -119,6 +119,15 @@ fn p(name: &str, category: &str, description: &str, settings: ExportSettings) ->
+ 
+ /// Every built-in preset, in browser order.
+ pub fn builtin_presets() -> Vec<ExportPreset> {
++    let mut v = builtin_presets_all();
++    // School patch: in the browser keep only presets that work well there (no 4K, no 10-bit).
++    if cfg!(target_arch = "wasm32") {
++        v.retain(|p| crate::available(p.settings.format) && !p.name.contains("2160p") && !p.name.contains("High 10"));
++    }
++    v
++}
++
++fn builtin_presets_all() -> Vec<ExportPreset> {
+     let ms = "Match Source";
+     let web = "Web & Social";
+     let bc = "Broadcast";
+diff --git a/crates/export/src/registry.rs b/crates/export/src/registry.rs
+index 2e82991..841477a 100644
+--- a/crates/export/src/registry.rs
++++ b/crates/export/src/registry.rs
+@@ -302,5 +302,9 @@ pub fn available(format: Format) -> bool {
+     if !Format::ALL.contains(&format) {
+         return false;
+     }
++    // School patch: in the browser only the formats tested to work well there are offered.
++    if cfg!(target_arch = "wasm32") && !matches!(format, Format::H264 | Format::Gif | Format::Wav | Format::Aac | Format::Mp3) {
++        return false;
++    }
+     format.has_builtin_encoder() || format_probes().read().unwrap_or_else(PoisonError::into_inner).iter().any(|(f, probe)| *f == format && probe())
+ }
+diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
+index a365fb6..b30398e 100644
+--- a/crates/ui-egui/src/menus.rs
++++ b/crates/ui-egui/src/menus.rs
+@@ -210,6 +210,10 @@ pub fn targets_source(app: &FilmcraftApp, params: &Value) -> bool {
+ 
+ /// Route menu editing to the focused text field; automation can explicitly invoke the engine.
+ pub fn invoke(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: Value) -> Result<Value, String> {
++    // School patch: a shortcut for a command hidden in the browser does nothing but say so.
++    if cfg!(target_arch = "wasm32") && WEB_HIDDEN.contains(&id) {
++        return Err(format!("{id} is not available in the browser version"));
++    }
+     if text_field_window(ctx).is_some() && edits_text(id) {
+         return activate_native(app, ctx, id);
+     }
+@@ -1211,9 +1215,57 @@ pub fn menu_items_for(session: &filmcraft_engine::Session) -> Vec<MenuItem> {
+             checked: None,
+         });
+     }
++    // School patch: in the browser leave out what does not work there (tested 30 Nov 2026).
++    if cfg!(target_arch = "wasm32") {
++        out.retain(|it| !WEB_HIDDEN.contains(&it.id.as_str()));
++    }
+     out
+ }
+ 
++/// School patch: menu commands that fail or cannot work in the browser build (see
++/// scripts/patch_filmcraft_source.py in jconnolly84/filmcraft for why each one is here).
++pub const WEB_HIDDEN: &[&str] = &[
++    "sequence.renderEffectsInToOut",
++    "sequence.renderInToOut",
++    "sequence.renderSelection",
++    "sequence.renderAudio",
++    "sequence.deleteRenderFiles",
++    "sequence.deleteRenderFilesInToOut",
++    "media.createProxies",
++    "media.attachProxies",
++    "media.detachProxies",
++    "media.reconnectFullRes",
++    "media.toggleProxies",
++    "project.ingestSettings",
++    "file.projectManager",
++    "file.projectSettings.scratchDisks",
++    "help.revealLogFiles",
++    "file.importFromMediaBrowser",
++    "window.panel.MediaBrowser",
++    "file.importImageSequence",
++    "file.saveAsTemplate",
++    "sequence.transcribe",
++    "transcript.generate",
++    "transcript.delete",
++    "transcript.removePauses",
++    "transcript.removeFillers",
++    "transcript.createCaptions",
++    "app.settings.mediaAnalysis",
++    "clip.sceneEditDetection",
++    "clip.remix.enable",
++    "clip.remix.properties",
++    "clip.remix.revert",
++    "file.exportAaf",
++    "file.exportOmf",
++    "graphics.template.install",
++    "graphics.template.export",
++    "file.exportGraphicsTemplate",
++    "app.checkForUpdates",
++    "app.settings.mediaCache",
++    "app.settings.plugins",
++    "app.settings.audioHardware",
++];
++
+ /// Shortcut text for menus in this OS's notation (`⇧⌘K` on macOS, `Ctrl+Shift+K` elsewhere).
+ pub fn shortcut_text(s: &str) -> String {
+     use filmcraft_engine::shortcuts::{Chord, Platform};
+diff --git a/crates/ui-egui/src/panels/export_mode/settings.rs b/crates/ui-egui/src/panels/export_mode/settings.rs
+index d82a134..05a9fbb 100644
+--- a/crates/ui-egui/src/panels/export_mode/settings.rs
++++ b/crates/ui-egui/src/panels/export_mode/settings.rs
+@@ -268,14 +268,18 @@ pub(super) fn settings_column(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: R
+                     ex.file_name = v;
+                 }
+             });
+-            row(ui, &t, tl!("Location"), |ui| {
+-                let r = ui.small_button("…");
+-                reg.add("export.location.browse", r.rect, "Choose folder");
+-                pick_folder = r.clicked();
+-                if let Some(v) = draft_text(ui, &mut reg, "export.location", &ex.location, tl!("Folder")) {
+-                    ex.location = v;
+-                }
+-            });
++            // School patch: in the browser every export goes to the Downloads folder; the folder
++            // chooser does nothing there, so the Location row is hidden.
++            if !cfg!(target_arch = "wasm32") {
++                row(ui, &t, tl!("Location"), |ui| {
++                    let r = ui.small_button("…");
++                    reg.add("export.location.browse", r.rect, "Choose folder");
++                    pick_folder = r.clicked();
++                    if let Some(v) = draft_text(ui, &mut reg, "export.location", &ex.location, tl!("Folder")) {
++                        ex.location = v;
++                    }
++                });
++            }
+             // Preset: favourites, then every preset by category, then More presets…
+             row(ui, &t, tl!("Preset"), |ui| {
+                 let r = crate::legacy_dropdown::Dropdown::from_id_salt("export.preset")
+@@ -318,9 +322,12 @@ pub(super) fn settings_column(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: R
+             });
+             row(ui, &t, tl!("Format"), |ui| {
+                 // a format without an encoder here says why: H.265 and AV1 have hardware encoders only
+-                let labels: Vec<(String, Option<&str>)> = Format::ALL.iter().map(|f| (f.label().to_string(), unavailable_why(*f))).collect();
++                // School patch: in the browser list only the formats that work there.
++                let formats: Vec<Format> =
++                    Format::ALL.iter().copied().filter(|f| !cfg!(target_arch = "wasm32") || filmcraft_engine::export::available(*f)).collect();
++                let labels: Vec<(String, Option<&str>)> = formats.iter().map(|f| (f.label().to_string(), unavailable_why(*f))).collect();
+                 if let Some(i) = combo_why(ui, &mut reg, "export.format", ex.settings.format.label(), &labels, ui.available_width() - 4.0) {
+-                    let f = Format::ALL[i];
++                    let f = formats[i];
+                     if f != ex.settings.format {
+                         // a format switch starts from that format's defaults (keeping size / rate / range)
+                         let keep = ex.settings.clone();
+@@ -600,7 +607,8 @@ fn video_section(ui: &mut egui::Ui, reg: &mut Reg, s: &mut ExportSettings, t: &T
+             // GPUs on Windows, VA-API on Linux); everything it does not take (two-pass, HDR, MXF) and
+             // every machine without one keeps the built-in encoder.
+             // H.265 and AV1 have only hardware encoders: choosing the format is the opt-in.
+-            if !hevc {
++            // School patch: no hardware encoder in the browser, so no option for it.
++            if !hevc && !cfg!(target_arch = "wasm32") {
+                 row(ui, t, "Hardware Encoding", |ui| {
+                     let mut on = s.hardware_encoding == HardwareEncoding::Auto;
+                     if check(ui, reg, "export.video.hardwareEncoding", &mut on, "Use the hardware encoder when available") {
+diff --git a/crates/ui-egui/src/panels/timeline/headers.rs b/crates/ui-egui/src/panels/timeline/headers.rs
+index 4cc5973..8c10cf2 100644
+--- a/crates/ui-egui/src/panels/timeline/headers.rs
++++ b/crates/ui-egui/src/panels/timeline/headers.rs
+@@ -276,7 +276,10 @@ fn header_line_buttons(
+             actions.push(("timeline.setTrack".into(), json!({"track": r.track.0, "solo": !tr.solo})));
+         }
+         let vr = small(x + 42.0, upper_y);
+-        if let Some(a) = crate::panels::voiceover::header_button(app, ui, r.track, vr, visible, label, t) {
++        // School patch: no microphone in the browser build, so no voice-over record button.
++        if !cfg!(target_arch = "wasm32")
++            && let Some(a) = crate::panels::voiceover::header_button(app, ui, r.track, vr, visible, label, t)
++        {
+             *vo_action = Some(a);
+         }
+         let kr = small(x + 64.0, upper_y);
