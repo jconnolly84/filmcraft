@@ -27,6 +27,11 @@ Online FilmCraft for iMedia students (trial): https://jconnolly84.github.io/film
     progress, **Other exports** (smaller MP4, animated GIF, MP3), **Save project** (.fcproj download), **Help** (seven short how-tos), **Recovery**
     notes, warnings for 4K / HEVC / very long clips, a save reminder every 10 minutes, Full
     screen and Hide tools.
+  - **School fonts:** all 148 families of the school font library (the same as PhotoCraft and
+    VectorCraft; `font-library/`, copied from jconnolly84/vectorcraft with
+    `python scripts/sync_font_library.py`) are in every font menu. A font file is downloaded only
+    when a title first uses it (`host/fonts.js` + patch 8 in `scripts/patch_filmcraft_source.py`),
+    and every font a film uses is downloaded before an export and after opening a project.
 
 ## Credits and licence
 

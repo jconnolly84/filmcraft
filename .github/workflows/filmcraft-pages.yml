@@ -7,6 +7,7 @@ on:
       - 'vendor/**'
       - 'custom-build/**'
       - 'host/**'
+      - 'font-library/**'
       - 'scripts/prepare_filmcraft.py'
       - '.github/workflows/filmcraft-pages.yml'
   workflow_dispatch:

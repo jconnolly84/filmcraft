@@ -44,6 +44,9 @@
       if (!seq || !seq.durationFrames) { toast('There is nothing on the timeline to export yet. Drag some clips onto it first.', {kind: 'warn'}); return; }
       setBusy(true);
       document.getElementById('export-more').open = false;
+      status.textContent = 'Getting your fonts ready…';
+      // Every school font the film uses must be downloaded before the frames are made.
+      if (window.FCFonts) await window.FCFonts.preloadUsed().catch(() => {});
       status.textContent = 'Starting export…';
       const result = await exec('file.exportMedia', {preset: c.preset, format: c.format, path: `/exports/${safeName(seq.name)}.${c.ext}`, range: 'entire'});
       running = result.job;

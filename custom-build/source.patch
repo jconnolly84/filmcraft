@@ -1,6 +1,6 @@
 # craft-libs a4db799563c9ccd7217e1731ec34c58f6ba57248
---- mod.rs.orig	2026-11-30 10:35:43.806041785 +0000
-+++ /home/runner/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/a4db799/crates/video/src/h264/encode/mod.rs	2026-11-30 10:35:43.820609110 +0000
+--- mod.rs.orig	2026-11-30 21:01:19.063739670 +0000
++++ /home/runner/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/a4db799/crates/video/src/h264/encode/mod.rs	2026-11-30 21:01:19.084495139 +0000
 @@ -628,12 +628,17 @@
          };
          #[cfg(feature = "threads")]
@@ -26,6 +26,22 @@
          #[cfg(not(feature = "threads"))]
          let pool = Pool {};
 # filmcraft 1d72183dba1a424c16404741982472f98e294253
+diff --git a/crates/engine/src/graphics.rs b/crates/engine/src/graphics.rs
+index 5a31547..dd2e5c7 100644
+--- a/crates/engine/src/graphics.rs
++++ b/crates/engine/src/graphics.rs
+@@ -1270,6 +1270,11 @@ pub fn commands() -> Vec<CommandSpec> {
+             }
+             Ok(json!(filmcraft_text::families().into_iter().map(|(f, st)| json!({"family": f, "styles": st})).collect::<Vec<_>>()))
+         }),
++        // School patch 8: a school font's file arrived; redraw cached frames (not an edit).
++        query("fonts.schoolLoaded", "School Fonts Loaded", "{}", |s, _| {
++            s.bump_view();
++            Ok(json!({"epoch": filmcraft_text::fonts::school_epoch()}))
++        }),
+     ];
+     v.extend(menu_commands());
+     v
 diff --git a/crates/export/src/presets.rs b/crates/export/src/presets.rs
 index 10d0d94..3ff09b2 100644
 --- a/crates/export/src/presets.rs
@@ -60,6 +76,153 @@ index 2e82991..841477a 100644
 +    }
      format.has_builtin_encoder() || format_probes().read().unwrap_or_else(PoisonError::into_inner).iter().any(|(f, probe)| *f == format && probe())
  }
+diff --git a/crates/render/src/graphic_clip.rs b/crates/render/src/graphic_clip.rs
+index b9d8a8b..f6e8659 100644
+--- a/crates/render/src/graphic_clip.rs
++++ b/crates/render/src/graphic_clip.rs
+@@ -564,6 +564,7 @@ pub fn raster_layer_cached(spec: &LayerSpec, m: &Xform, cw: usize, ch: usize) ->
+     format!("{spec:?}").hash(&mut hs);
+     m.iter().for_each(|v| v.to_bits().hash(&mut hs));
+     (cw, ch).hash(&mut hs);
++    filmcraft_text::fonts::school_epoch().hash(&mut hs); // School patch 8: redraw when a font arrives
+     let key = hs.finish();
+     static CLOCK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+     let now = CLOCK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+diff --git a/crates/render/src/lib.rs b/crates/render/src/lib.rs
+index ab47371..0ce8828 100644
+--- a/crates/render/src/lib.rs
++++ b/crates/render/src/lib.rs
+@@ -9,6 +9,8 @@
+ 
+ #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable))]
+ 
++/// School patch 8: lets the web crate reach the font database through the engine.
++pub use filmcraft_text as text;
+ pub mod audio;
+ pub mod audio_fx;
+ pub mod blend;
+diff --git a/crates/text/src/fonts.rs b/crates/text/src/fonts.rs
+index 3b1a6ba..3537c4b 100644
+--- a/crates/text/src/fonts.rs
++++ b/crates/text/src/fonts.rs
+@@ -259,6 +259,15 @@ pub struct VMetrics {
+ 
+ impl Face {
+     fn bytes(&self) -> Option<&[u8]> {
++        // School patch 8: a school-library face (`school:<file>`) gets its bytes from the host page
++        // on first use; while they are on their way it reads as missing, without caching that.
++        if let FaceData::File(p) = &self.info.data
++            && self.bytes.get().is_none()
++            && let Some(file) = p.to_str().and_then(|s| s.strip_prefix(SCHOOL_PREFIX))
++        {
++            let data = school_bytes(file)?;
++            let _ = self.bytes.set(Some(FaceBytes::Shared(data)));
++        }
+         self.bytes
+             .get_or_init(|| match &self.info.data {
+                 FaceData::Static(b) => Some(FaceBytes::Static(b)),
+@@ -732,3 +741,77 @@ mod tests {
+         let _ = std::fs::remove_file(&path);
+     }
+ }
++
++// ---- School font library (jconnolly84/filmcraft scripts/patch_filmcraft_source.py, patch 8) ----
++// The host page registers the library's faces by name, fetches a face's file when a title first
++// uses it (`school_wanted`) and hands the bytes over (`school_provide`).
++
++/// Path prefix of a school-library face: `FaceData::File("school:fonts/lobster/Lobster-Regular.ttf")`.
++pub const SCHOOL_PREFIX: &str = "school:";
++
++#[derive(Default)]
++struct SchoolStore {
++    bytes: std::collections::HashMap<String, Arc<Vec<u8>>>,
++    wanted: std::collections::BTreeSet<String>,
++}
++
++fn school_store() -> &'static std::sync::Mutex<SchoolStore> {
++    static S: OnceLock<std::sync::Mutex<SchoolStore>> = OnceLock::new();
++    S.get_or_init(Default::default)
++}
++
++static SCHOOL_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++
++/// The bytes of a school face, or None (and the file is noted as wanted) when not here yet.
++fn school_bytes(file: &str) -> Option<Arc<Vec<u8>>> {
++    let mut s = school_store().lock().unwrap_or_else(PoisonError::into_inner);
++    match s.bytes.get(file) {
++        Some(b) => Some(b.clone()),
++        None => {
++            s.wanted.insert(file.to_string());
++            None
++        }
++    }
++}
++
++/// Register school faces by name: (family, style, weight, italic, file). Pairs of family + style
++/// already present (bundled fonts) are skipped. Returns how many were added.
++pub fn school_register(rows: Vec<(String, String, u16, bool, String)>) -> usize {
++    let mut d = db().write().unwrap_or_else(PoisonError::into_inner);
++    let mut n = 0;
++    for (family, style, weight, italic, file) in rows {
++        if family.is_empty() || file.is_empty() {
++            continue;
++        }
++        if d.faces.iter().any(|g| g.info.family.eq_ignore_ascii_case(&family) && g.info.style.eq_ignore_ascii_case(&style)) {
++            continue;
++        }
++        let data = FaceData::File(PathBuf::from(format!("{SCHOOL_PREFIX}{file}")));
++        push(&mut d, FaceInfo { family, style, weight, italic, index: 0, data, origin: "school" });
++        n += 1;
++    }
++    n
++}
++
++/// The bytes of a school face's file arrived. False when they are not a font.
++pub fn school_provide(file: &str, data: Vec<u8>) -> bool {
++    if FontRef::from_index(&data, 0).is_err() {
++        return false;
++    }
++    let mut s = school_store().lock().unwrap_or_else(PoisonError::into_inner);
++    s.wanted.remove(file);
++    s.bytes.insert(file.to_string(), Arc::new(data));
++    SCHOOL_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++    true
++}
++
++/// Files a title asked for since the last call (the host page fetches them).
++pub fn school_wanted() -> Vec<String> {
++    let mut s = school_store().lock().unwrap_or_else(PoisonError::into_inner);
++    std::mem::take(&mut s.wanted).into_iter().collect()
++}
++
++/// Bumped whenever a school face's bytes arrive (cache keys of drawn text include it).
++pub fn school_epoch() -> u64 {
++    SCHOOL_EPOCH.load(std::sync::atomic::Ordering::Relaxed)
++}
+diff --git a/crates/text/src/layout.rs b/crates/text/src/layout.rs
+index e803122..eac6e08 100644
+--- a/crates/text/src/layout.rs
++++ b/crates/text/src/layout.rs
+@@ -983,6 +983,7 @@ pub fn layout_rich(text: &str, style: &TextStyle, runs: &[StyleRun], para: &Para
+     style.hash(&mut h);
+     para.hash(&mut h);
+     runs.hash(&mut h);
++    crate::fonts::school_epoch().hash(&mut h); // School patch 8: lay out again when a font arrives
+     let key = h.finish();
+     static CLOCK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+     let now = CLOCK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+diff --git a/crates/text/src/render.rs b/crates/text/src/render.rs
+index 7c6cc76..f3e6441 100644
+--- a/crates/text/src/render.rs
++++ b/crates/text/src/render.rs
+@@ -63,6 +63,7 @@ fn outline(face: FaceId, gid: u32) -> Option<Arc<Vec<Cmd>>> {
+         return v.clone();
+     }
+     let f = fonts::face(face);
++    f.font()?; // School patch 8: not cached as empty while the face's file is on its way
+     let v = f.font().and_then(|font| {
+         let g = font.outline_glyphs().get(GlyphId::new(gid))?;
+         let mut rec = Rec(Vec::new());
 diff --git a/crates/ui-egui/src/menus.rs b/crates/ui-egui/src/menus.rs
 index a365fb6..b30398e 100644
 --- a/crates/ui-egui/src/menus.rs

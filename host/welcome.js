@@ -71,6 +71,7 @@
       const FrameFile = window.FC.frame.contentWindow.File;
       await app.openProject(new FrameFile([file], file.name, {type: file.type, lastModified: file.lastModified}));
       close();
+      if (window.FCFonts) window.FCFonts.preloadUsed().catch(() => {});
       toast('Project opened. If a clip shows as missing, drag that clip file onto the editor.', {ms: 10000});
     } catch (error) {
       $('welcome-error').hidden = false;
