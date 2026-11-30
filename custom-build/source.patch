@@ -1,0 +1,26 @@
+--- mod.rs.orig	2026-11-30 09:43:11.074135735 +0000
++++ /home/runner/.cargo/git/checkouts/craft-libs-d830b991a08c6c3d/a4db799/crates/video/src/h264/encode/mod.rs	2026-11-30 09:43:11.095421899 +0000
+@@ -628,12 +628,17 @@
+         };
+         #[cfg(feature = "threads")]
+         let pool = Pool {
+-            pool: Some(
+-                rayon::ThreadPoolBuilder::new()
+-                    .num_threads(threads)
+-                    .build()
+-                    .map_err(|e| Error::InvalidConfig(format!("cannot build the {threads}-thread pool: {e}")))?,
+-            ),
++            // School patch (= upstream PR storytold/filmcraft#4636): no thread pool on wasm32.
++            pool: if cfg!(target_arch = "wasm32") {
++                None
++            } else {
++                Some(
++                    rayon::ThreadPoolBuilder::new()
++                        .num_threads(threads)
++                        .build()
++                        .map_err(|e| Error::InvalidConfig(format!("cannot build the {threads}-thread pool: {e}")))?,
++                )
++            },
+         };
+         #[cfg(not(feature = "threads"))]
+         let pool = Pool {};

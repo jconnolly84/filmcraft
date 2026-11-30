@@ -2,9 +2,11 @@
 
 Online FilmCraft for iMedia students (trial): https://jconnolly84.github.io/filmcraft/
 
-- **Editor:** the official [storytold/filmcraft](https://github.com/storytold/filmcraft) **v0.21.0**
-  web release by the [ArtCraft](https://getartcraft.com/apps/filmcraft) team, unchanged. It runs
-  entirely in the browser (Rust compiled to WebAssembly): clips are never uploaded.
+- **Editor:** [storytold/filmcraft](https://github.com/storytold/filmcraft) **v0.21.0** by the
+  [ArtCraft](https://getartcraft.com/apps/filmcraft) team, built from the official source with one
+  small patch so MP4 export works in the browser (upstream bug storytold/filmcraft#4635, same change
+  as their fix PR #4636; see `custom-build/README.md`). The unpatched official release is kept in
+  `vendor/`. It runs entirely in the browser (Rust compiled to WebAssembly): clips are never uploaded.
 - **Host page** (`host/`): a student layer around the unchanged editor, driven through FilmCraft's
   documented `window.filmcraft` API (the same commands as its menus):
   - **Welcome screen:** Start a new film, Carry on with my last film (FilmCraft's own crash copy),
@@ -39,9 +41,13 @@ is not made or endorsed by them.
 2. **Pages workflow** (`.github/workflows/filmcraft-pages.yml`, on push): `scripts/prepare_filmcraft.py`
    checks every app file against its manifest, stages the app at `/filmcraft/` and the host page
    (`host/`) at `/`.
-3. **Custom build (only if ever needed):** if `custom-build/BUILD.json` exists, the Pages workflow
-   serves `custom-build/web/` instead of the official release. See `custom-build/README.md`.
+3. **Custom build:** `.github/workflows/build-custom-filmcraft.yml` builds the official source with
+   `scripts/patch_filmcraft_source.py`; `scripts/import_custom_build.py` imports it into
+   `custom-build/`. While `custom-build/BUILD.json` exists the Pages workflow serves that build
+   instead of the vendored release. See `custom-build/README.md`.
 
 ## Upgrading
 
-Vendor the new release as in step 1, test it, and commit `vendor/`.
+Vendor the new release as in step 1. If it includes the export fix (#4636), delete
+`custom-build/BUILD.json` and `custom-build/web/`; otherwise update `UPSTREAM_REF`, `CRAFT_FONTS_REF`,
+`CRAFT_LIBS_REV` and the version in the build workflow, run it and import the new build. Test, then commit.
