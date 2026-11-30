@@ -36,6 +36,26 @@ FILMCRAFT-REPORT.md for the results.
   7. Export screen: the Location (folder) row is hidden; in the browser every export is a
      download, and the folder button does nothing.
 
+Patch 8 — the school font library (James, 30 Nov 2026: "add the school fonts (same fonts we use
+in PhotoCraft and VectorCraft) to FilmCraft"). Only the web build uses it; desktop is unchanged.
+  The 148 families of font-library/ (270 faces, 62 MB) are listed in every font menu without being
+  downloaded. The host page (host/fonts.js) registers each face by name (family, style, weight,
+  italic, file) through `filmcraft.schoolFontsRegister(rows)`; a face's file is fetched only when
+  a title first uses it: the text crate reports it in `filmcraft.schoolFontsWanted()`, the host
+  page fetches the file and hands it over with `filmcraft.schoolFontProvide(file, bytes)`, then
+  runs the query command `fonts.schoolLoaded`, which bumps the view revision so cached preview
+  frames are redrawn (the graphic raster cache also keys on a font "epoch"). Until the bytes
+  arrive a title draws in the fallback font. Projects store only family + style names, so saved
+  projects reopen with the same fonts.
+    a. crates/text/src/fonts.rs: a face whose file is `school:<path>` gets its bytes from the
+       host-provided store, and is not cached as missing while it waits.
+    b. crates/text/src/fonts.rs (appended): the store, register / provide / wanted / epoch.
+    c. crates/render/src/graphic_clip.rs: the raster cache key includes the font epoch.
+    d. crates/render/src/lib.rs: re-export filmcraft_text (the web crate reaches it through the
+       engine, so no Cargo.toml / Cargo.lock change).
+    e. crates/engine/src/graphics.rs: query command `fonts.schoolLoaded`.
+    f. apps/filmcraft-web/src/api.rs: the three `window.filmcraft` functions above.
+
 Each patch replaces an exact block of text and fails loudly if the source has changed, so a future
 upgrade cannot silently skip it. Running it twice is harmless.
 """
@@ -201,6 +221,184 @@ LOCATION_NEW = """            // School patch: in the browser every export goes 
                 });
             }"""
 
+# 8 ------------------------------------------------------------------------------------------------
+FONT_BYTES_OLD = """impl Face {
+    fn bytes(&self) -> Option<&[u8]> {
+        self.bytes
+            .get_or_init(|| match &self.info.data {"""
+FONT_BYTES_NEW = """impl Face {
+    fn bytes(&self) -> Option<&[u8]> {
+        // School patch 8: a school-library face (`school:<file>`) gets its bytes from the host page
+        // on first use; while they are on their way it reads as missing, without caching that.
+        if let FaceData::File(p) = &self.info.data
+            && self.bytes.get().is_none()
+            && let Some(file) = p.to_str().and_then(|s| s.strip_prefix(SCHOOL_PREFIX))
+        {
+            let data = school_bytes(file)?;
+            let _ = self.bytes.set(Some(FaceBytes::Shared(data)));
+        }
+        self.bytes
+            .get_or_init(|| match &self.info.data {"""
+
+FONT_LIBRARY = """
+// ---- School font library (jconnolly84/filmcraft scripts/patch_filmcraft_source.py, patch 8) ----
+// The host page registers the library's faces by name, fetches a face's file when a title first
+// uses it (`school_wanted`) and hands the bytes over (`school_provide`).
+
+/// Path prefix of a school-library face: `FaceData::File("school:fonts/lobster/Lobster-Regular.ttf")`.
+pub const SCHOOL_PREFIX: &str = "school:";
+
+#[derive(Default)]
+struct SchoolStore {
+    bytes: std::collections::HashMap<String, Arc<Vec<u8>>>,
+    wanted: std::collections::BTreeSet<String>,
+}
+
+fn school_store() -> &'static std::sync::Mutex<SchoolStore> {
+    static S: OnceLock<std::sync::Mutex<SchoolStore>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+static SCHOOL_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The bytes of a school face, or None (and the file is noted as wanted) when not here yet.
+fn school_bytes(file: &str) -> Option<Arc<Vec<u8>>> {
+    let mut s = school_store().lock().unwrap_or_else(PoisonError::into_inner);
+    match s.bytes.get(file) {
+        Some(b) => Some(b.clone()),
+        None => {
+            s.wanted.insert(file.to_string());
+            None
+        }
+    }
+}
+
+/// Register school faces by name: (family, style, weight, italic, file). Pairs of family + style
+/// already present (bundled fonts) are skipped. Returns how many were added.
+pub fn school_register(rows: Vec<(String, String, u16, bool, String)>) -> usize {
+    let mut d = db().write().unwrap_or_else(PoisonError::into_inner);
+    let mut n = 0;
+    for (family, style, weight, italic, file) in rows {
+        if family.is_empty() || file.is_empty() {
+            continue;
+        }
+        if d.faces.iter().any(|g| g.info.family.eq_ignore_ascii_case(&family) && g.info.style.eq_ignore_ascii_case(&style)) {
+            continue;
+        }
+        let data = FaceData::File(PathBuf::from(format!("{SCHOOL_PREFIX}{file}")));
+        push(&mut d, FaceInfo { family, style, weight, italic, index: 0, data, origin: "school" });
+        n += 1;
+    }
+    n
+}
+
+/// The bytes of a school face's file arrived. False when they are not a font.
+pub fn school_provide(file: &str, data: Vec<u8>) -> bool {
+    if FontRef::from_index(&data, 0).is_err() {
+        return false;
+    }
+    let mut s = school_store().lock().unwrap_or_else(PoisonError::into_inner);
+    s.wanted.remove(file);
+    s.bytes.insert(file.to_string(), Arc::new(data));
+    SCHOOL_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    true
+}
+
+/// Files a title asked for since the last call (the host page fetches them).
+pub fn school_wanted() -> Vec<String> {
+    let mut s = school_store().lock().unwrap_or_else(PoisonError::into_inner);
+    std::mem::take(&mut s.wanted).into_iter().collect()
+}
+
+/// Bumped whenever a school face's bytes arrive (cache keys of drawn text include it).
+pub fn school_epoch() -> u64 {
+    SCHOOL_EPOCH.load(std::sync::atomic::Ordering::Relaxed)
+}
+"""
+
+RASTER_OLD = """    (cw, ch).hash(&mut hs);
+    let key = hs.finish();"""
+RASTER_NEW = """    (cw, ch).hash(&mut hs);
+    filmcraft_text::fonts::school_epoch().hash(&mut hs); // School patch 8: redraw when a font arrives
+    let key = hs.finish();"""
+
+RENDER_LIB_OLD = """pub mod audio;
+pub mod audio_fx;"""
+RENDER_LIB_NEW = """/// School patch 8: lets the web crate reach the font database through the engine.
+pub use filmcraft_text as text;
+pub mod audio;
+pub mod audio_fx;"""
+
+FONTS_CMD_OLD = """            Ok(json!(filmcraft_text::families().into_iter().map(|(f, st)| json!({"family": f, "styles": st})).collect::<Vec<_>>()))
+        }),
+    ];"""
+FONTS_CMD_NEW = """            Ok(json!(filmcraft_text::families().into_iter().map(|(f, st)| json!({"family": f, "styles": st})).collect::<Vec<_>>()))
+        }),
+        // School patch 8: a school font's file arrived; redraw cached frames (not an edit).
+        query("fonts.schoolLoaded", "School Fonts Loaded", "{}", |s, _| {
+            s.bump_view();
+            Ok(json!({"epoch": filmcraft_text::fonts::school_epoch()}))
+        }),
+    ];"""
+
+API_OLD = """                crate::import::open_project_file(file).await.map(|v| to_js(&v)).map_err(|e| JsValue::from(js_sys::Error::new(&e)))
+            }))
+        })
+        .into_js_value(),
+    )?;
+    Ok(())
+}"""
+API_NEW = """                crate::import::open_project_file(file).await.map(|v| to_js(&v)).map_err(|e| JsValue::from(js_sys::Error::new(&e)))
+            }))
+        })
+        .into_js_value(),
+    )?;
+    // School patch 8: the school font library (the host page fetches the files; host/fonts.js).
+    set_fn(
+        &obj,
+        "schoolFontsRegister",
+        Closure::<dyn Fn(JsValue) -> JsValue>::new(|rows: JsValue| {
+            let rows = from_js(&rows)
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|r| {
+                            let r = r.as_array()?;
+                            Some((
+                                r.first()?.as_str()?.to_string(),
+                                r.get(1)?.as_str()?.to_string(),
+                                r.get(2)?.as_u64()?.min(1000) as u16,
+                                r.get(3)?.as_bool()?,
+                                r.get(4)?.as_str()?.to_string(),
+                            ))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let n = filmcraft_engine::render::text::fonts::school_register(rows);
+            crate::repaint();
+            JsValue::from(n as u32)
+        })
+        .into_js_value(),
+    )?;
+    set_fn(
+        &obj,
+        "schoolFontsWanted",
+        Closure::<dyn Fn() -> JsValue>::new(|| to_js(&json!(filmcraft_engine::render::text::fonts::school_wanted()))).into_js_value(),
+    )?;
+    set_fn(
+        &obj,
+        "schoolFontProvide",
+        Closure::<dyn Fn(String, JsValue) -> JsValue>::new(|file: String, data: JsValue| {
+            let ok = data.dyn_ref::<js_sys::Uint8Array>().is_some_and(|d| filmcraft_engine::render::text::fonts::school_provide(&file, d.to_vec()));
+            crate::repaint();
+            JsValue::from(ok)
+        })
+        .into_js_value(),
+    )?;
+    Ok(())
+}"""
+
 PATCHES = [
     ('craft-libs', 'crates/video/src/h264/encode/mod.rs', H264_OLD, H264_NEW),
     ('filmcraft', 'crates/export/src/registry.rs', AVAILABLE_OLD, AVAILABLE_NEW),
@@ -211,6 +409,11 @@ PATCHES = [
     ('filmcraft', 'crates/ui-egui/src/menus.rs', INVOKE_OLD, INVOKE_NEW),
     ('filmcraft', 'crates/ui-egui/src/panels/timeline/headers.rs', VO_OLD, VO_NEW),
     ('filmcraft', 'crates/ui-egui/src/panels/export_mode/settings.rs', LOCATION_OLD, LOCATION_NEW),
+    ('filmcraft', 'crates/text/src/fonts.rs', FONT_BYTES_OLD, FONT_BYTES_NEW),
+    ('filmcraft', 'crates/render/src/graphic_clip.rs', RASTER_OLD, RASTER_NEW),
+    ('filmcraft', 'crates/render/src/lib.rs', RENDER_LIB_OLD, RENDER_LIB_NEW),
+    ('filmcraft', 'crates/engine/src/graphics.rs', FONTS_CMD_OLD, FONTS_CMD_NEW),
+    ('filmcraft', 'apps/filmcraft-web/src/api.rs', API_OLD, API_NEW),
 ]
 
 for root, relative, old, new in PATCHES:
@@ -223,3 +426,12 @@ for root, relative, old, new in PATCHES:
         raise SystemExit(f'{root}:{relative}: expected exactly one match for the patch context, found {text.count(old)}')
     path.write_bytes(text.replace(old, new).encode('utf-8'))
     print(f'patched {root}:{relative}')
+
+# 8b: append the school font store to the text crate's font database (once).
+fonts_rs = roots['filmcraft'] / 'crates/text/src/fonts.rs'
+text = fonts_rs.read_bytes().decode('utf-8')
+if 'fn school_register' in text:
+    print('already patched filmcraft:crates/text/src/fonts.rs (school font store)')
+else:
+    fonts_rs.write_bytes((text.rstrip('\n') + '\n' + FONT_LIBRARY).encode('utf-8'))
+    print('patched filmcraft:crates/text/src/fonts.rs (school font store)')
