@@ -44,3 +44,6 @@ code { font: 12px ui-monospace, monospace; }
 .toast { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 10px 14px; border-radius: 8px; background: #2d3a52; border: 1px solid #5b8af0; box-shadow: 0 4px 18px #0009; line-height: 1.4; }
 .toast.warn { background: #4a3122; border-color: #e0884a; }
 #recovery-content h2:first-child { margin-top: 8px; }
+#export-more .menu-list { width: min(320px, calc(100vw - 48px)) !important; }
+#export-more .menu-list p { color: #bbb; margin: 8px 0; }
+#export-more .menu-list button { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 7px 10px; }

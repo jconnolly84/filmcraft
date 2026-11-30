@@ -14,6 +14,8 @@
     await ready();
     await menu('window.workspace.editing');
     await menu('window.workspace.reset').catch(() => {});
+    // The Media Browser shows the browser's own file list, not this computer's folders: never shown.
+    await menu('window.closePanel', {panel: 'MediaBrowser'}).catch(() => {});
     if (!more) {
       for (const panel of HIDDEN_IN_SIMPLE) await menu('window.closePanel', {panel}).catch(() => {});
     }

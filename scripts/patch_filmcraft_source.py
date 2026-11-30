@@ -33,6 +33,8 @@ FILMCRAFT-REPORT.md for the results.
      refused if a shortcut asks for them (list WEB_HIDDEN below, each one tested).
   6. Timeline: the microphone (voice-over record) button on audio tracks is hidden; the browser
      build has only a "Synthetic Input" device and records nothing. Text to Speech still works.
+  7. Export screen: the Location (folder) row is hidden; in the browser every export is a
+     download, and the folder button does nothing.
 
 Each patch replaces an exact block of text and fails loudly if the source has changed, so a future
 upgrade cannot silently skip it. Running it twice is harmless.
@@ -177,6 +179,28 @@ VO_NEW = """        // School patch: no microphone in the browser build, so no v
             *vo_action = Some(a);
         }"""
 
+# 7 ------------------------------------------------------------------------------------------------
+LOCATION_OLD = """            row(ui, &t, tl!("Location"), |ui| {
+                let r = ui.small_button("…");
+                reg.add("export.location.browse", r.rect, "Choose folder");
+                pick_folder = r.clicked();
+                if let Some(v) = draft_text(ui, &mut reg, "export.location", &ex.location, tl!("Folder")) {
+                    ex.location = v;
+                }
+            });"""
+LOCATION_NEW = """            // School patch: in the browser every export goes to the Downloads folder; the folder
+            // chooser does nothing there, so the Location row is hidden.
+            if !cfg!(target_arch = "wasm32") {
+                row(ui, &t, tl!("Location"), |ui| {
+                    let r = ui.small_button("…");
+                    reg.add("export.location.browse", r.rect, "Choose folder");
+                    pick_folder = r.clicked();
+                    if let Some(v) = draft_text(ui, &mut reg, "export.location", &ex.location, tl!("Folder")) {
+                        ex.location = v;
+                    }
+                });
+            }"""
+
 PATCHES = [
     ('craft-libs', 'crates/video/src/h264/encode/mod.rs', H264_OLD, H264_NEW),
     ('filmcraft', 'crates/export/src/registry.rs', AVAILABLE_OLD, AVAILABLE_NEW),
@@ -186,6 +210,7 @@ PATCHES = [
     ('filmcraft', 'crates/ui-egui/src/menus.rs', MENU_OLD, MENU_NEW),
     ('filmcraft', 'crates/ui-egui/src/menus.rs', INVOKE_OLD, INVOKE_NEW),
     ('filmcraft', 'crates/ui-egui/src/panels/timeline/headers.rs', VO_OLD, VO_NEW),
+    ('filmcraft', 'crates/ui-egui/src/panels/export_mode/settings.rs', LOCATION_OLD, LOCATION_NEW),
 ]
 
 for root, relative, old, new in PATCHES:

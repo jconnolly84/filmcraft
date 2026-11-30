@@ -23,7 +23,16 @@
     <span id="toolbar-info"><strong>FilmCraft</strong> &middot; <a href="./filmcraft/NOTICE" target="_blank" rel="noopener">credits</a></span>
     <button id="open-welcome" type="button">New / open film</button>
     <button id="save-project" type="button" title="Downloads your project file (.fcproj)">Save project</button>
-    <button id="export-mp4" type="button" class="primary">Export MP4</button>
+    <button id="export-mp4" type="button" class="primary" data-export="mp4">Export MP4</button>
+    <details id="export-more">
+      <summary title="Other export choices">Other exports</summary>
+      <div class="menu-list">
+        <p>Every choice here has been tested in this browser version.</p>
+        <button type="button" data-export="small">Smaller MP4 (for email or uploading)</button>
+        <button type="button" data-export="gif">Animated GIF (640×360, no sound)</button>
+        <button type="button" data-export="mp3">Sound only (MP3)</button>
+      </div>
+    </details>
     <span id="export-status" role="status" aria-live="polite"></span>
     <button id="toggle-tools" type="button" aria-pressed="false">More tools</button>
     <details id="recovery-tools">
@@ -55,9 +64,9 @@
         <details><summary>5. Add a title</summary>
           <p>Move the playhead to where the title should start, then choose <strong>Graphics ▸ New Layer ▸ Text</strong> (<kbd>Ctrl</kbd>+<kbd>T</kbd>). Type your words in the Program monitor. Change the font, size and colour in <strong>Essential Graphics</strong> (top right). Drag the end of the title clip to make it last longer.</p></details>
         <details><summary>6. Add music or a voice-over</summary>
-          <p>Import your music or recording and drag it onto <strong>Audio 2</strong> or <strong>Audio 3</strong>. To make music quieter, click it and press <kbd>G</kbd> (Audio Gain), then type a negative number such as -8 dB.</p></details>
+          <p>Import your music or a voice-over you recorded (on your phone, for example) and drag it onto <strong>Audio 2</strong> or <strong>Audio 3</strong>. Recording straight into FilmCraft does not work in the browser. No recording? FilmCraft's <strong>Window ▸ Text to Speech</strong> turns typed words into a voice clip. To make music quieter, click it and press <kbd>G</kbd> (Audio Gain), then type a negative number such as -8 dB.</p></details>
         <details><summary>7. Export an MP4</summary>
-          <p>Click <strong>Export MP4</strong> in this bar. FilmCraft makes an MP4 of your whole timeline and your browser downloads it. Keep the tab open until it finishes: about 1 minute for every 30 seconds of film on a fast computer, longer on older ones.</p></details>
+          <p>Click <strong>Export MP4</strong> in this bar. FilmCraft makes an MP4 of your whole timeline and your browser downloads it. <strong>Other exports</strong> has a smaller MP4, an animated GIF and sound only (MP3). Keep the tab open until it finishes: about 1 minute for every 30 seconds of film on a fast computer, longer on older ones.</p></details>
         <details><summary>Save, and carry on next lesson</summary>
           <p>Click <strong>Save project</strong> to download your <code>.fcproj</code> file and keep it with your clips. Next lesson choose <em>New / open film ▸ Open my project</em>, then drag your clips in again if FilmCraft asks for them. See <strong>Recovery</strong> for crash copies.</p></details>
         <details><summary>Something went wrong</summary>
