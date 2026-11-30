@@ -1,0 +1,3 @@
+/vendor/** -text
+/custom-build/web/** -text
+/host/templates/** -text

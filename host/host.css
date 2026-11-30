@@ -1,0 +1,13 @@
+html, body { margin: 0; height: 100%; background: #1b1c1f; color: #eee; font: 13px system-ui, sans-serif; }
+body { display: flex; flex-direction: column; }
+button { color: #eee; background: #383838; border: 1px solid #666; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: inherit; }
+button:hover { background: #505050; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, summary:focus-visible { outline: 2px solid #9bceff; outline-offset: 2px; }
+a { color: #9bceff; }
+iframe { border: 0; width: 100%; flex: 1; min-height: 0; }
+#host-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 5px 12px; border-bottom: 1px solid #444; }
+#host-toolbar[hidden], #show-toolbar[hidden] { display: none; }
+#toolbar-info { margin-right: auto; color: #ccc; }
+#show-toolbar { position: fixed; top: 0; right: 12px; z-index: 20; opacity: .85; font-size: 11px; }
+#show-toolbar:hover, #show-toolbar:focus { opacity: 1; }

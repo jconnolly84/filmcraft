@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FilmCraft</title>
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="stylesheet" href="./host.css">
+  <script src="./banner.js" defer></script>
+  <script src="./fullscreen.js" defer></script>
+  <script src="./editor.js" defer></script>
+</head>
+<body>
+  <button id="show-toolbar" type="button" aria-controls="host-toolbar" aria-expanded="false" hidden>Show tools</button>
+  <nav id="host-toolbar" aria-label="Editor controls">
+    <span id="toolbar-info">Click the editor before using shortcuts &middot; <a href="./filmcraft/NOTICE" target="_blank" rel="noopener">FilmCraft credits</a></span>
+    <button id="fullscreen-toggle" type="button" aria-pressed="false">Full screen</button>
+    <span id="fullscreen-status" role="status" aria-live="polite"></span>
+    <button id="hide-toolbar" type="button" aria-controls="host-toolbar" aria-expanded="true">Hide tools</button>
+  </nav>
+  <iframe id="editor" title="FilmCraft video editor"
+    allow="fullscreen; clipboard-read; clipboard-write" allowfullscreen></iframe>
+</body>
+</html>
