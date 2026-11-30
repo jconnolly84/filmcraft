@@ -2,7 +2,13 @@
    (docs/web.md upstream): the same commands as its menus, so nothing in the app is patched. */
 window.FC = (() => {
   const frame = document.getElementById('editor');
-  if (!frame.src) frame.src = './filmcraft/?empty' + window.location.search.replace(/^\?/, '&') + window.location.hash;
+  if (!frame.src) {
+    // Pass renderer flags (?webgl, ?cpu, ?nowebcodecs) on to the app; host-only flags stay here.
+    const flags = new URLSearchParams(window.location.search);
+    flags.delete('lowmem');
+    const extra = flags.toString().replace(/=(&|$)/g, '$1');
+    frame.src = './filmcraft/?empty' + (extra ? '&' + extra : '') + window.location.hash;
+  }
   let readyPromise = null;
 
   function api() { try { return frame.contentWindow && frame.contentWindow.filmcraft; } catch { return null; } }
