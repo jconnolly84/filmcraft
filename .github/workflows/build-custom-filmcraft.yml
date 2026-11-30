@@ -1,0 +1,94 @@
+name: Build custom FilmCraft (web export fix)
+
+# Builds the official FilmCraft v0.21.0 web release the way upstream's release workflow does
+# (packaging/web/package.sh, craft-fonts at the same pin), with one patch:
+# scripts/patch_filmcraft_source.py = upstream PR storytold/filmcraft#4636, so H.264 / MP4 export
+# works in the browser. The zip is uploaded as an artifact; import it with
+# scripts/import_custom_build.py and commit custom-build/ to deploy it.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_REF: 1d72183dba1a424c16404741982472f98e294253 # v0.21.0
+  CRAFT_FONTS_REF: b076417b5880bd4154bd22f00695b1d28c6bea83 # as used by the official v0.21.0 release
+  CRAFT_LIBS_REV: a4db799563c9ccd7217e1731ec34c58f6ba57248 # craft-video pin in v0.21.0's Cargo.lock
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: '0'
+      FILMCRAFT_VERSION: 0.21.0
+      FILMCRAFT_BUILD_DATE: '2026-11-28'
+      FILMCRAFT_BUILD_SHA: 1d72183dba1a424c16404741982472f98e294253-school
+    steps:
+      - name: Check out official FilmCraft v0.21.0 source
+        uses: actions/checkout@v4
+        with:
+          repository: storytold/filmcraft
+          ref: ${{ env.UPSTREAM_REF }}
+          persist-credentials: false
+      - name: Check out this repository (patch scripts)
+        uses: actions/checkout@v4
+        with:
+          path: school
+          persist-credentials: false
+      - name: Check out craft-fonts (same pin as the official release)
+        uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: ${{ env.CRAFT_FONTS_REF }}
+          path: craft-fonts
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Fetch locked dependencies
+        run: cargo fetch --locked
+      - name: Apply school patch (H.264 export in the browser)
+        run: |
+          shopt -s nullglob
+          dirs=("${CARGO_HOME:-$HOME/.cargo}"/git/checkouts/craft-libs-*/"${CRAFT_LIBS_REV:0:7}")
+          [ ${#dirs[@]} -eq 1 ] || { echo "expected one craft-libs checkout at ${CRAFT_LIBS_REV:0:7}, found ${#dirs[@]}"; exit 1; }
+          cp "${dirs[0]}/crates/video/src/h264/encode/mod.rs" mod.rs.orig
+          python3 school/scripts/patch_filmcraft_source.py "${dirs[0]}"
+          diff -u mod.rs.orig "${dirs[0]}/crates/video/src/h264/encode/mod.rs" > filmcraft-source.patch || true
+          cat filmcraft-source.patch
+          test -s filmcraft-source.patch
+      - name: Build and package using the upstream script
+        env:
+          CI: 'true'
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+          CRAFT_FONTS_REQUIRED: '1'
+        run: packaging/web/package.sh
+      - name: Record build metadata
+        run: |
+          cp dist/release/filmcraft-web-0.21.0.zip .
+          python3 - <<'PY'
+          import json, os, datetime
+          json.dump({
+              'upstream': 'storytold/filmcraft',
+              'upstream_ref': os.environ['UPSTREAM_REF'],
+              'version': '0.21.0',
+              'craft_fonts_ref': os.environ['CRAFT_FONTS_REF'],
+              'craft_libs_rev': os.environ['CRAFT_LIBS_REV'],
+              'workflow_run': int(os.environ['GITHUB_RUN_ID']),
+              'built': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+              'patches': ['scripts/patch_filmcraft_source.py (upstream PR storytold/filmcraft#4636)'],
+          }, open('BUILD.json', 'w'), indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: filmcraft-custom-web
+          path: |
+            filmcraft-web-0.21.0.zip
+            filmcraft-source.patch
+            BUILD.json
+          if-no-files-found: error
+          retention-days: 30
