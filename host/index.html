@@ -6,19 +6,105 @@
   <title>FilmCraft</title>
   <link rel="icon" type="image/png" href="./favicon.png">
   <link rel="stylesheet" href="./host.css">
+  <script src="./app.js" defer></script>
+  <script src="./templates.js" defer></script>
+  <script src="./welcome.js" defer></script>
+  <script src="./layout.js" defer></script>
+  <script src="./export.js" defer></script>
+  <script src="./watch.js" defer></script>
+  <script src="./panels.js" defer></script>
   <script src="./banner.js" defer></script>
   <script src="./fullscreen.js" defer></script>
-  <script src="./editor.js" defer></script>
 </head>
 <body>
   <button id="show-toolbar" type="button" aria-controls="host-toolbar" aria-expanded="false" hidden>Show tools</button>
   <nav id="host-toolbar" aria-label="Editor controls">
-    <span id="toolbar-info">Click the editor before using shortcuts &middot; <a href="./filmcraft/NOTICE" target="_blank" rel="noopener">FilmCraft credits</a></span>
+    <span id="toolbar-info"><strong>FilmCraft</strong> &middot; <a href="./filmcraft/NOTICE" target="_blank" rel="noopener">credits</a></span>
+    <button id="open-welcome" type="button">New / open film</button>
+    <button id="save-project" type="button" title="Downloads your project file (.fcproj)">Save project</button>
+    <button id="export-mp4" type="button" class="primary">Export MP4</button>
+    <span id="export-status" role="status" aria-live="polite"></span>
+    <button id="toggle-tools" type="button" aria-pressed="false">More tools</button>
+    <details id="recovery-tools">
+      <summary>Recovery</summary>
+      <div id="recovery-content">
+      <h2>If the browser crashes</h2>
+      <p>FilmCraft keeps a copy of your unsaved changes in this browser every few seconds, and copies of your clips (up to 4 GB each). Open this page again on the <strong>same computer and browser profile</strong> and choose <em>Carry on with my last film</em>.</p>
+      <p>These copies are not online. Private browsing or school profile clean-up can erase them, and starting a new film replaces them.</p>
+      <h2>Keep your own copy</h2>
+      <p><strong>Save project</strong> downloads a <code>.fcproj</code> file. It holds your edit, not your clips, so keep your video, music and voice-over files in the same folder as it.</p>
+      </div>
+    </details>
+    <details id="help-tools">
+      <summary>Help</summary>
+      <div id="help-content">
+        <p class="lead">Seven steps to a finished film. Click a step to open it.</p>
+        <details open><summary>1. Bring in your clips</summary>
+          <p>Drag video, photo and music files from your folder onto the editor, or click <strong>Import</strong> at the top left. They appear in the <strong>Project</strong> panel (bottom left). Nothing is uploaded: your files stay on this computer.</p>
+          <p>Phone clips in 1080p work best. 4K and HEVC (iPhone "High Efficiency") clips are very slow on school computers.</p></details>
+        <details><summary>2. Put clips on the timeline</summary>
+          <p>Drag a clip from the Project panel onto <strong>Video 1</strong> in the timeline (bottom). Drop the next clip just after it. Drag clips left or right to change the order; hold <kbd>Ctrl</kbd> while dropping to push the others along.</p></details>
+        <details><summary>3. Trim and split</summary>
+          <p><strong>Trim:</strong> move the mouse to the start or end of a clip on the timeline until the cursor changes, then drag inwards.</p>
+          <p><strong>Split:</strong> move the blue playhead to where you want to cut and press <kbd>Ctrl</kbd>+<kbd>K</kbd>. Click the part you don't want and press <kbd>Shift</kbd>+<kbd>Delete</kbd> to remove it and close the gap.</p>
+          <p>Made a mistake? <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it.</p></details>
+        <details><summary>4. Add a transition</summary>
+          <p>Click a cut between two clips and press <kbd>Ctrl</kbd>+<kbd>D</kbd> for a cross dissolve. For other transitions open the <strong>Effects</strong> tab (next to Project), open <em>Video Transitions</em> and drag one onto the cut.</p></details>
+        <details><summary>5. Add a title</summary>
+          <p>Move the playhead to where the title should start, then choose <strong>Graphics ▸ New Layer ▸ Text</strong> (<kbd>Ctrl</kbd>+<kbd>T</kbd>). Type your words in the Program monitor. Change the font, size and colour in <strong>Essential Graphics</strong> (top right). Drag the end of the title clip to make it last longer.</p></details>
+        <details><summary>6. Add music or a voice-over</summary>
+          <p>Import your music or recording and drag it onto <strong>Audio 2</strong> or <strong>Audio 3</strong>. To make music quieter, click it and press <kbd>G</kbd> (Audio Gain), then type a negative number such as -8 dB.</p></details>
+        <details><summary>7. Export an MP4</summary>
+          <p>Click <strong>Export MP4</strong> in this bar. FilmCraft makes an MP4 of your whole timeline and your browser downloads it. Keep the tab open until it finishes: about 1 minute for every 30 seconds of film on a fast computer, longer on older ones.</p></details>
+        <details><summary>Save, and carry on next lesson</summary>
+          <p>Click <strong>Save project</strong> to download your <code>.fcproj</code> file and keep it with your clips. Next lesson choose <em>New / open film ▸ Open my project</em>, then drag your clips in again if FilmCraft asks for them. See <strong>Recovery</strong> for crash copies.</p></details>
+        <details><summary>Something went wrong</summary>
+          <p>Picture frozen or blank? Reload the page: your last changes come back. Very slow? Set the Program monitor's quality menu (it shows <em>1/2</em>) to <em>1/4</em>, and avoid 4K clips. <strong>More tools</strong> shows every panel; <strong>Simple tools</strong> goes back.</p></details>
+      </div>
+    </details>
     <button id="fullscreen-toggle" type="button" aria-pressed="false">Full screen</button>
     <span id="fullscreen-status" role="status" aria-live="polite"></span>
     <button id="hide-toolbar" type="button" aria-controls="host-toolbar" aria-expanded="true">Hide tools</button>
   </nav>
   <iframe id="editor" title="FilmCraft video editor"
     allow="fullscreen; clipboard-read; clipboard-write" allowfullscreen></iframe>
+
+  <div id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden>
+    <div class="card">
+      <h1 id="welcome-title">FilmCraft video editor</h1>
+      <p id="welcome-loading" role="status">Loading the editor&hellip; (about 24 MB the first time)</p>
+      <div id="welcome-main" hidden>
+        <div class="choices">
+          <button type="button" id="w-new" class="big">Start a new film</button>
+          <button type="button" id="w-resume" class="big" hidden>Carry on with my last film</button>
+          <button type="button" id="w-open" class="big">Open my project (.fcproj)</button>
+          <button type="button" id="w-tour" class="big">1-minute quick tour</button>
+        </div>
+        <input id="w-open-file" type="file" accept=".fcproj" hidden>
+        <p class="small">Your clips stay on this computer. Nothing is uploaded.</p>
+      </div>
+      <div id="welcome-templates" hidden>
+        <h2>What are you making?</h2>
+        <p id="w-replace-warning" class="warn" hidden>This closes the film that is open now. Click <strong>Back</strong> and <strong>Save project</strong> first if you want to keep it.</p>
+        <div id="template-list" class="choices"></div>
+        <button type="button" id="w-back">Back</button>
+      </div>
+      <div id="welcome-tour" hidden>
+        <h2>Quick tour</h2>
+        <ol class="tour">
+          <li><strong>Project</strong> (bottom left) holds your clips. Drag files onto the editor to add them.</li>
+          <li><strong>Timeline</strong> (bottom right): drag clips onto Video 1 in the order you want.</li>
+          <li><strong>Program</strong> (top left) plays your film. Press <kbd>Space</kbd> to play and stop.</li>
+          <li><strong>Trim</strong> by dragging a clip's edge; <strong>split</strong> with <kbd>Ctrl</kbd>+<kbd>K</kbd>; <strong>undo</strong> with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</li>
+          <li><strong>Titles:</strong> Graphics ▸ New Layer ▸ Text. <strong>Transitions:</strong> click a cut, <kbd>Ctrl</kbd>+<kbd>D</kbd>.</li>
+          <li>Finished? <strong>Export MP4</strong> (top bar). Keep your work with <strong>Save project</strong>.</li>
+        </ol>
+        <p class="small">Every step is in <strong>Help</strong> in the top bar.</p>
+        <button type="button" id="w-tour-back">Back</button>
+      </div>
+      <p id="welcome-error" class="warn" role="alert" hidden></p>
+    </div>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
 </body>
 </html>

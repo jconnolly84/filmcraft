@@ -5,7 +5,20 @@ Online FilmCraft for iMedia students (trial): https://jconnolly84.github.io/film
 - **Editor:** the official [storytold/filmcraft](https://github.com/storytold/filmcraft) **v0.21.0**
   web release by the [ArtCraft](https://getartcraft.com/apps/filmcraft) team, unchanged. It runs
   entirely in the browser (Rust compiled to WebAssembly): clips are never uploaded.
-- **Host page:** a top bar around the editor (Full screen, Hide tools, credits).
+- **Host page** (`host/`): a student layer around the unchanged editor, driven through FilmCraft's
+  documented `window.filmcraft` API (the same commands as its menus):
+  - **Welcome screen:** Start a new film, Carry on with my last film (FilmCraft's own crash copy),
+    Open my project (.fcproj), 1-minute quick tour.
+  - **Templates** (`host/templates.js`): School project (1920×1080, 25 fps), 30-second advert
+    (same, with markers for hook / message / call to action / end card), Social media clip
+    (1080×1920, 30 fps, 60 s marker). Students never choose frame sizes, rates or codecs.
+  - **Simple tools by default:** Program, Properties + Essential Graphics, Project + Effects, Tools,
+    Timeline and meters. **More tools** restores FilmCraft's full Editing workspace (Source
+    monitor, Effect Controls, mixers, History…). Uses `window.closePanel`; nothing is patched.
+  - **Export MP4** (H.264 + AAC, "Match Source – Adaptive High Bitrate", browser download) with
+    progress, **Save project** (.fcproj download), **Help** (seven short how-tos), **Recovery**
+    notes, warnings for 4K / HEVC / very long clips, a save reminder every 10 minutes, Full
+    screen and Hide tools.
 
 ## Credits and licence
 
