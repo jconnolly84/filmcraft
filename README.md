@@ -3,10 +3,16 @@
 Online FilmCraft for iMedia students (trial): https://jconnolly84.github.io/filmcraft/
 
 - **Editor:** [storytold/filmcraft](https://github.com/storytold/filmcraft) **v0.21.0** by the
-  [ArtCraft](https://getartcraft.com/apps/filmcraft) team, built from the official source with one
-  small patch so MP4 export works in the browser (upstream bug storytold/filmcraft#4635, same change
-  as their fix PR #4636; see `custom-build/README.md`). The unpatched official release is kept in
-  `vendor/`. It runs entirely in the browser (Rust compiled to WebAssembly): clips are never uploaded.
+  [ArtCraft](https://getartcraft.com/apps/filmcraft) team, built from the official source with small,
+  documented patches (`scripts/patch_filmcraft_source.py`, browser build only):
+  1. MP4 export works in the browser (upstream bug storytold/filmcraft#4635; same change as their
+     fix PR #4636).
+  2–7. **Only options that work in a browser are offered** (each tested first): export formats
+     H.264 MP4, GIF, WAV, AAC, MP3; no 4K/10-bit presets, Hardware Encoding or export folder; menus
+     without render previews, proxies, transcription, scene detection, remix, AAF/OMF, template
+     packages, Media Browser or desktop-only settings; no microphone button.
+  The unpatched official release is kept in `vendor/`. It runs entirely in the browser (Rust
+  compiled to WebAssembly): clips are never uploaded.
 - **Host page** (`host/`): a student layer around the unchanged editor, driven through FilmCraft's
   documented `window.filmcraft` API (the same commands as its menus):
   - **Welcome screen:** Start a new film, Carry on with my last film (FilmCraft's own crash copy),
@@ -18,7 +24,7 @@ Online FilmCraft for iMedia students (trial): https://jconnolly84.github.io/film
     Timeline and meters. **More tools** restores FilmCraft's full Editing workspace (Source
     monitor, Effect Controls, mixers, History…). Uses `window.closePanel`; nothing is patched.
   - **Export MP4** (H.264 + AAC, "Match Source – Adaptive High Bitrate", browser download) with
-    progress, **Save project** (.fcproj download), **Help** (seven short how-tos), **Recovery**
+    progress, **Other exports** (smaller MP4, animated GIF, MP3), **Save project** (.fcproj download), **Help** (seven short how-tos), **Recovery**
     notes, warnings for 4K / HEVC / very long clips, a save reminder every 10 minutes, Full
     screen and Hide tools.
 
