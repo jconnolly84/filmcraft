@@ -1,9 +1,9 @@
-name: Build custom FilmCraft (web export fix)
+name: Build custom FilmCraft (export fix, browser-only options)
 
 # Builds the official FilmCraft v0.21.0 web release the way upstream's release workflow does
-# (packaging/web/package.sh, craft-fonts at the same pin), with one patch:
-# scripts/patch_filmcraft_source.py = upstream PR storytold/filmcraft#4636, so H.264 / MP4 export
-# works in the browser. The zip is uploaded as an artifact; import it with
+# (packaging/web/package.sh, craft-fonts at the same pin), with the school patches in
+# scripts/patch_filmcraft_source.py: upstream PR storytold/filmcraft#4636 so H.264 / MP4 export
+# works in the browser, and browser-only changes that hide options which do not work there. The zip is uploaded as an artifact; import it with
 # scripts/import_custom_build.py and commit custom-build/ to deploy it.
 
 on:
@@ -51,16 +51,19 @@ jobs:
           targets: wasm32-unknown-unknown
       - name: Fetch locked dependencies
         run: cargo fetch --locked
-      - name: Apply school patch (H.264 export in the browser)
+      - name: Apply school patches (MP4 export fix; only browser-working options)
         run: |
           shopt -s nullglob
           dirs=("${CARGO_HOME:-$HOME/.cargo}"/git/checkouts/craft-libs-*/"${CRAFT_LIBS_REV:0:7}")
           [ ${#dirs[@]} -eq 1 ] || { echo "expected one craft-libs checkout at ${CRAFT_LIBS_REV:0:7}, found ${#dirs[@]}"; exit 1; }
           cp "${dirs[0]}/crates/video/src/h264/encode/mod.rs" mod.rs.orig
-          python3 school/scripts/patch_filmcraft_source.py "${dirs[0]}"
-          diff -u mod.rs.orig "${dirs[0]}/crates/video/src/h264/encode/mod.rs" > filmcraft-source.patch || true
+          python3 school/scripts/patch_filmcraft_source.py . "${dirs[0]}"
+          { echo "# craft-libs ${CRAFT_LIBS_REV}"
+            diff -u mod.rs.orig "${dirs[0]}/crates/video/src/h264/encode/mod.rs" || true
+            echo "# filmcraft ${UPSTREAM_REF}"
+            git diff -- crates; } > filmcraft-source.patch
           cat filmcraft-source.patch
-          test -s filmcraft-source.patch
+          if git diff --quiet -- crates; then echo "filmcraft patches missing"; exit 1; fi
       - name: Build and package using the upstream script
         env:
           CI: 'true'
@@ -80,7 +83,7 @@ jobs:
               'craft_libs_rev': os.environ['CRAFT_LIBS_REV'],
               'workflow_run': int(os.environ['GITHUB_RUN_ID']),
               'built': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
-              'patches': ['scripts/patch_filmcraft_source.py (upstream PR storytold/filmcraft#4636)'],
+              'patches': ['scripts/patch_filmcraft_source.py: upstream PR storytold/filmcraft#4636; browser-only options'],
           }, open('BUILD.json', 'w'), indent=2)
           PY
       - uses: actions/upload-artifact@v4
