@@ -47,3 +47,6 @@ code { font: 12px ui-monospace, monospace; }
 #export-more .menu-list { width: min(320px, calc(100vw - 48px)) !important; }
 #export-more .menu-list p { color: #bbb; margin: 8px 0; }
 #export-more .menu-list button { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 7px 10px; }
+
+#toolbar-info { display: inline-flex; align-items: center; gap: 8px; }
+#toolbar-info .app-icon { width: 24px; height: 24px; border-radius: 22%; flex: none; }
