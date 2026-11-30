@@ -55,6 +55,10 @@ in PhotoCraft and VectorCraft) to FilmCraft"). Only the web build uses it; deskt
        engine, so no Cargo.toml / Cargo.lock change).
     e. crates/engine/src/graphics.rs: query command `fonts.schoolLoaded`.
     f. apps/filmcraft-web/src/api.rs: the three `window.filmcraft` functions above.
+    g. crates/text/src/layout.rs: the text layout cache key includes the font epoch (otherwise a
+       title laid out before its font arrived kept the fallback font and lost its spaces).
+    h. crates/text/src/render.rs: a glyph outline is not cached as empty while its face's file
+       is still on its way.
 
 Each patch replaces an exact block of text and fails loudly if the source has changed, so a future
 upgrade cannot silently skip it. Running it twice is harmless.
@@ -399,6 +403,18 @@ API_NEW = """                crate::import::open_project_file(file).await.map(|v
     Ok(())
 }"""
 
+LAYOUT_OLD = """    runs.hash(&mut h);
+    let key = h.finish();"""
+LAYOUT_NEW = """    runs.hash(&mut h);
+    crate::fonts::school_epoch().hash(&mut h); // School patch 8: lay out again when a font arrives
+    let key = h.finish();"""
+
+OUTLINE_OLD = """    let f = fonts::face(face);
+    let v = f.font().and_then(|font| {"""
+OUTLINE_NEW = """    let f = fonts::face(face);
+    f.font()?; // School patch 8: not cached as empty while the face's file is on its way
+    let v = f.font().and_then(|font| {"""
+
 PATCHES = [
     ('craft-libs', 'crates/video/src/h264/encode/mod.rs', H264_OLD, H264_NEW),
     ('filmcraft', 'crates/export/src/registry.rs', AVAILABLE_OLD, AVAILABLE_NEW),
@@ -414,6 +430,8 @@ PATCHES = [
     ('filmcraft', 'crates/render/src/lib.rs', RENDER_LIB_OLD, RENDER_LIB_NEW),
     ('filmcraft', 'crates/engine/src/graphics.rs', FONTS_CMD_OLD, FONTS_CMD_NEW),
     ('filmcraft', 'apps/filmcraft-web/src/api.rs', API_OLD, API_NEW),
+    ('filmcraft', 'crates/text/src/layout.rs', LAYOUT_OLD, LAYOUT_NEW),
+    ('filmcraft', 'crates/text/src/render.rs', OUTLINE_OLD, OUTLINE_NEW),
 ]
 
 for root, relative, old, new in PATCHES:
